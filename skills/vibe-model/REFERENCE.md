@@ -7,15 +7,15 @@ Read this reference when defining multi-milestone epics, behavior scenarios, ada
 When a feature or migration is larger than a single self-contained milestone (e.g. multi-step data models, full wizards, complex workflows), establish the **Outer Loop** before diving into implementation:
 
 1. **Epic Plan (`docs/plan-for-<feature>.md`) — the active checklist**:
-   - Establish product intent, architectural boundaries, and a coarse **milestone progression checklist** (e.g. M0: schema/rules/lifecycle, M1: solver/algorithms, M2: setup UI, M3: wizard flow, M4: public reviewer interface, M5: AI synthesis).
+   - Establish product intent, architectural boundaries, and a coarse **milestone progression checklist** (e.g. M0: data model/rules, M1: core logic, M2: UI/CLI surface, M3: integration & end-to-end verification).
    - **Granularity rule**: Keep future milestone definitions coarse and boundary-focused. Avoid prematurely locking down function names, UI widget trees, or internal state shapes in the epic plan. Expand the active milestone's section into detailed **"Down the V" / "Back up the V" checklists** only when that milestone starts; each milestone spins its own inner V-loop where dynamic Phase 0/1 discovery, grilling, and subagent delegation establish those details when context is fresh.
    - **Living artifact rule**: the plan is read AND written continuously; after every landed slice, discovery correction, review finding, deferral, and status flip, not retroactively at wrap-up. No decision recorded in the plan may rely on chat history; an agent resuming after a context compaction, model change, or handoff must be able to reconstruct the mission and status from the plan and working files alone.
    - **Plan-as-checklist contract** (required governance sections; adapt to the repository):
      - **Restart protocol** after any context reset: locate the epic via `grep -H 'Active:' docs/vibe-model/*-handoff.md`; read the handoff (state pointer), then the plan end-to-end, then the learnings ledger; open the active `m<N>-notes` only when evidence lookup is needed. Then read governing instruction files and guidelines, inspect `git status` and preserve unrelated changes, check project memory/graph, confirm the active milestone and first unchecked item, run the milestone's Phase 0 gate before changing code, and record new decisions immediately rather than at session end.
      - **Checklist conventions**: `[ ]` not started; `[~]` in progress with owner, date, and current evidence or blocker; `[x]` complete with evidence recorded in the milestone notes; `[!]` blocked with the exact blocker, attempts, and next safe action. A parent item is complete only when every required child item and its verification evidence are complete.
-     - **Continuous update rules**: mark exactly one active milestone and one concrete item `[~]` at a time; record slice outcomes (changed behavior, files, focused tests, risks, next action) as they land; track every deliberate deferral in the repository's tech-debt db; never silently change product scope or recorded facts.
+     - **Continuous update rules**: mark exactly one active milestone and one concrete item `[~]` at a time; record slice outcomes (changed behavior, files, focused tests, risks, next action) as they land; track every deliberate deferral in the repo's tech-debt tracker (default `docs/tech-debt-db.md`); never silently change product scope or recorded facts.
      - **Handoff file** (`docs/vibe-model/<epic>-handoff.md`) rewritten in place before any compaction or handoff — never appended (git history keeps the past): active milestone/phase, active checklist item, last completed item and evidence, changed files, checks run, decisions/corrections, blockers, user authority still required, exact next safe action, and a do-not-redo list. First line is greppable: `Active: M<N> Phase <P> | Item: <item>`.
-   - **Working-file map and routing (next-action test)**: the plan is the checklist SSOT and decision record — the Epic Milestone Progression checklist lives ONLY there. Working memory is split across three `<epic>-` prefixed files in flat `docs/vibe-model/`: `<epic>-handoff.md` (state pointer; ~30 lines; rewritten on every item flip, gate verdict, blocker change, and mandatorily before compaction), `<epic>-learnings.md` (guardrails ledger — do-not-redo, constraints, corrections — appended as found, read at every resume, consolidated at each wrap-up), and `<epic>-m<N>-notes.md` (one evidence file per milestone — gate tables, discovery reports, review findings — frozen at milestone close). Route a fact by the **next-action test**: needed for the NEXT action → handoff; needed by any future milestone → learnings; only for re-opening/auditing this slice → its m<N>-notes; deferred beyond the epic → the repository's tech-debt db. Newest-notes discovery: `ls docs/vibe-model/<epic>-m*-notes.md | sort -V | tail -1`. Older epics that used a single `milestone-notes-<feature>.md` tracker are grandfathered; migrate them to this layout when next touched.
+   - **Working-file map and routing (next-action test)**: the plan is the checklist SSOT and decision record — the Epic Milestone Progression checklist lives ONLY there. Working memory is split across three `<epic>-` prefixed files in flat `docs/vibe-model/`: `<epic>-handoff.md` (state pointer; ~30 lines; rewritten on every item flip, gate verdict, blocker change, and mandatorily before compaction), `<epic>-learnings.md` (guardrails ledger — do-not-redo, constraints, corrections — appended as found, read at every resume, consolidated at each wrap-up), and `<epic>-m<N>-notes.md` (one evidence file per milestone — gate tables, discovery reports, review findings — frozen at milestone close). Route a fact by the **next-action test**: needed for the NEXT action → handoff; needed by any future milestone → learnings; only for re-opening/auditing this slice → its m<N>-notes; deferred beyond the epic → the repo's tech-debt tracker (default `docs/tech-debt-db.md`). Newest-notes discovery: `ls docs/vibe-model/<epic>-m*-notes.md | sort -V | tail -1`. Older epics that used a single `milestone-notes-<feature>.md` tracker are grandfathered; migrate them to this layout when next touched.
 
 2. **Working files (flat `docs/vibe-model/`, `<epic>-` prefixed)**:
    - Live in a predictable, flat directory (`docs/vibe-model/` by default, or repository planning directory) to avoid documentation root clutter; the `<epic>-` prefix keeps parallel epics' files grouped in one listing.
@@ -41,15 +41,18 @@ Do not force ADRs unconditionally:
 2. **Developer confirmation**: If absent or ambiguous, ask the developer whether the project uses ADRs.
 3. **Capability guard**: If the repository does not use ADRs or the agent model lacks ADR capability, do not force them.
 
-### Pre-epic Outer Loop authoring (`grill-with-docs`)
+### Pre-epic Outer Loop authoring (ADR grilling)
 When a project uses ADRs and an upcoming epic introduces architectural shifts, new components, cross-surface boundaries, or technology/vendor selections:
 - **Prerequisite to Milestone 1**: The ADR must be drafted, reviewed, and accepted in the Outer Loop *before* starting Milestone 1 Phase 0.
-- **Designated skill**: Invoke `grill-with-docs` to interview the design, weigh alternatives, and generate both the ADR and any new domain terms.
+- **3-part ADR selectivity gate (use sparingly)**: Only author an ADR when all three hold: (1) hard to reverse, (2) surprising without context, and (3) the result of a real trade-off with rejected alternatives. Skip ADRs for easy-to-reverse, obvious, or single-option choices.
+- **Minimal format by default**: Sequential `docs/adr/NNNN-<slug>.md` with `# <Short decision title>` plus 1–3 sentences stating context, decision, and why. Add optional sections (`Status`, `Considered Options`, `Consequences`) only when they add genuine value. Surface conflicts with existing ADRs explicitly rather than silently overriding them.
+- **Domain glossary (optional/lazy)**: If the repo maintains a domain glossary (e.g. `CONTEXT.md` or `CONTEXT-MAP.md`), challenge conflicting terms during grilling and record settled terms inline; otherwise do not force one.
+- **Interview method**: Use the built-in one-question-at-a-time grilling protocol (see `## Grilling protocol` below) to weigh alternatives, draft/accept the ADR, and capture any settled domain terms.
 - **Traceability to requirements**: The epic plan (`docs/plan-for-<feature>.md`) cites the ADR as its architectural baseline. Observable requirements derived from the ADR are drafted in the plan or requirements catalog (`Impl ❌`), citing `Source: adr/NNNN-<slug>.md`.
 
 ### In-flight mid-epic pivots vs. immutable shipped ADRs
-- **In-flight revisions**: If implementation during an active epic discovers that an architectural assumption in its ADR is invalidated, re-invoke `grill-with-docs` to revise the current in-flight ADR in-place, adding an updated decision and a timestamped amendment note (e.g. `## Amendments: YYYY-MM-DD: <rationale>`).
-- **Past shipped ADRs**: ADRs from past, shipped epics remain immutable historical records. Subsequent epics modify previous architectures by creating a new ADR that explicitly amends or supersedes the prior ADR (e.g. `Amends: [0003 - unified entitlement](0003-unified-premium-entitlement.md)`).
+- **In-flight revisions**: If implementation during an active epic discovers that an architectural assumption in its ADR is invalidated, re-enter the grilling protocol for the affected decision branch and revise the current in-flight ADR in place, adding an updated decision and a timestamped amendment note (e.g. `## Amendments: YYYY-MM-DD: <rationale>`).
+- **Past shipped ADRs**: ADRs from past, shipped epics remain immutable historical records. Subsequent epics modify previous architectures by creating a new ADR that explicitly amends or supersedes the prior ADR (e.g. `Amends: [0003 - auth session model](0003-auth-session-model.md)`).
 
 ### Review gate checks
 - **Phase 2 Planning Gate**: The reviewer verifies that planned requirements trace back to and conform with the ADR.
@@ -86,7 +89,7 @@ Updated: <date time>
 
 Append as found; read at every resume; consolidate (dedupe/merge) at each
 milestone wrap-up; promotion pass at epic close routes durable entries to
-repository-local durable homes (tech-debt db, agent-instruction invariants,
+repository-local durable homes (tech-debt tracker, agent-instruction invariants,
 guidelines docs). No external memory tool is assumed.
 
 ```markdown
@@ -117,12 +120,19 @@ State pointer lives in `docs/vibe-model/<epic>-handoff.md`.
 | <Boundary / Surface 2> | <skill-name> | scheduled |
 | UI | none in this slice | not applicable |
 
+| Gate class | Command | Scope / when run |
+|---|---|---|
+| Build / typecheck | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+| Lint / static analysis | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+| Tests (unit / integration / E2E) | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+
 ### Phase 1 discovery (<Date>, fan-out reports merged)
 - Key architecture constraints, existing precedents, file paths.
 - Instruction sweeps, CI gates, and validator requirements.
+- **Premises & evidence:** each verified design premise with its reproducible locator (file:line preferred); unverifiable premises listed as open questions. The planning reviewer verifies this list (premise evidence + branch coverage); the implementation reviewer verifies the delivered change respects it — an unresolved material premise prevents GO.
 
 ### Phase 2 decisions & planning gate
-- Concrete domain models, collection paths, transition invariants.
+- Concrete domain models, storage paths/schemas, transition invariants.
 - Planning gate verdict: `GO` / `FIX-FIRST` / `NO-GO` (requirements + BDD + prototype).
 - Requirement IDs (`REQ-<AREA>-NNN`) added or updated with `Impl ❌/⚠️`.
 - BDD scenarios (`SCN-<AREA>-NNN`) linked to tests.
@@ -134,14 +144,15 @@ State pointer lives in `docs/vibe-model/<epic>-handoff.md`.
 
 ### Phase 4 verify & closing gates
 - Review subagents (security when triggered, verification checks, repo gates).
-- Sanity checks and gate runs (the repository's gate scripts, named in the phase map).
+- Repository quality gates (every command from the Phase 0 Gate commands table).
 - Acceptance evidence and updated requirement statuses.
 
 ### Iteration review (retrospective before the next milestone)
 - Review subagents and the skills each loaded; findings with severity.
 - Triage: fixed now (with re-run evidence) / plan amendments written into the
-  next milestone's checklist / learnings-ledger entries / `TD-NNN` entries /
-  requirement or doc corrections.
+  next milestone's checklist / learnings-ledger entries / tech-debt tracker
+  entries (default: numbered by 10s like `TD-010`, `TD-020`, or the tracker's ID format) / requirement or doc
+  corrections.
 ```
 
 ## Milestone wrap-up & loop transition
@@ -150,22 +161,22 @@ After completing Phase 4 of an inner V-loop:
 
 1. **Checklist & Documentation Sync**:
    - Check off the completed milestone in the plan's `## Epic Milestone Progression` checklist (the only copy).
-   - Consolidate `<epic>-learnings.md`: dedupe/merge overlapping entries; promote anything already durable to its repository-local home (tech-debt db, agent-instruction invariants) so the ledger stays a working layer, not a second SSOT.
+   - Consolidate `<epic>-learnings.md`: dedupe/merge overlapping entries; promote anything already durable to its repository-local home (tech-debt tracker, agent-instruction invariants) so the ledger stays a working layer, not a second SSOT.
    - Update requirements catalog (`docs/requirements.md`): flip status to `Impl ✅` (or repository-specific partial status such as `Impl ⚠️` with dated notes for intermediate milestones), record test paths and evidence.
-   - Update architecture docs, style guides, or API docs if new patterns were established; update in-flight ADR in-place via `grill-with-docs` if architectural assumptions shifted (with timestamped amendment note).
-   - Track deferred items outliving the epic in `docs/tech-debt-db.md` (in-epic follow-ups belong in the plan's milestone checklist per the Discovery debt rule).
+   - Update architecture docs, style guides, or API docs if new patterns were established; update in-flight ADR in place via the grilling interview if architectural assumptions shifted (with timestamped amendment note).
+   - Track deferred items outliving the epic in the repo's tech-debt tracker (default `docs/tech-debt-db.md`, ask or create if absent); when clearing existing entries, leave a one-line resolved stub in the active tracker and sweep the full entry to the archive (default `docs/tech-debt-archive.md`). In-epic follow-ups belong in the plan's milestone checklist per the Discovery debt rule.
 2. **Scratch & Subagent Cleanup**:
    - Remove temporary scratch scripts, transient benchmark files, or debug artifacts.
 3. **Repository Quality Gates (Orchestrator Ownership)**:
-   - The orchestrator runs the full required repository sanity/lint/test suite (e.g. `./scripts/sanity_check_build_typescript.sh`, `./scripts/lintall.sh`, `./scripts/testall.sh`).
+   - The orchestrator runs all required repository quality gates from the Phase 0 Gate commands table (e.g. build/typecheck, lint, test, contract validators).
    - Subagents must never run full minutes-long suites; the orchestrator run is the single source of truth.
 4. **Iteration Review (mandatory before the next milestone)**:
    - Run the retrospective described in "Iteration review between milestones" below.
-   - Triage findings: resolve "Fix now" blocking corrections and doc drifts immediately; record deferred items into the next milestone plan checklist or tech-debt db.
+   - Triage findings: resolve "Fix now" blocking corrections and doc drifts immediately; record deferred items into the next milestone plan checklist or tech-debt tracker.
 5. **Milestone Commit**:
    - Review the completed diff against repo guidelines (including any iteration review "Fix now" resolutions).
-   - Propose a clean milestone commit message following repository rules (no AI co-author trailers, explicit user approval).
-   - When all milestones are finished and shipped: run the learnings **promotion pass** (route durable learnings to repository-local durable homes — tech-debt db entries, agent-instruction invariants, guidelines docs), then move the epic's whole working-file set (`<epic>-handoff.md`, `<epic>-learnings.md`, all `<epic>-m<N>-notes.md`) to the archive subfolder (`docs/vibe-model/archive/` by default) via `git mv`.
+   - Propose a clean milestone commit message following repo commit conventions (default: no AI co-author trailers, explicit user approval).
+   - When all milestones are finished and shipped: run the learnings **promotion pass** (route durable learnings to repository-local durable homes — tech-debt tracker entries, agent-instruction invariants, guidelines docs), then move the epic's whole working-file set (`<epic>-handoff.md`, `<epic>-learnings.md`, all `<epic>-m<N>-notes.md`) to the archive subfolder (`docs/vibe-model/archive/` by default) via `git mv`.
 6. **Context Compaction & Clean Re-entry**:
    - Rewrite `<epic>-handoff.md` (state pointer) so it captures all essential state and clearly marks the next active milestone; freeze the completed `m<N>-notes` file.
    - Compact conversation context (or note state for session continuation).
@@ -205,8 +216,9 @@ lessons survive the context compaction that follows.
    - **Plan amendments**: non-blocking fixes, guardrails, constraints, and
      do-not-redo lessons written directly into the next milestone's checklist
      section and, where durable, the plan's boundary/context sections.
-   - **Tech debt**: deferred items get `TD-NNN` entries in the repository's
-     tech-debt db; a comment or unchecked box is not sufficient.
+   - **Tech debt**: deferred items get entries in the repo's tech-debt tracker
+     (default: numbered by 10s like `TD-010`, `TD-020`, or the tracker's ID format); a comment or unchecked box is
+     not sufficient.
    - **Requirement/doc corrections**: statuses or wording that drifted from
      shipped behavior are corrected immediately.
 5. **Close the loop**: check off the iteration review in the plan, rewrite the
@@ -224,7 +236,7 @@ Use the dynamic skills inventories before requirements gathering for every task 
 1. **Global Skills Inventory**: `~/.agents/skills-inventory.md` (all machine-installed capabilities and their explicit triggers).
 2. **Workspace Skills Inventory**: `./.agents/skills-inventory.md` (project-specific guidelines, architecture, and constraints).
 
-Refresh either inventory if stale. If one is absent, note the gap in the gate table and use the fallback rules below; do not block on creating it.
+Refresh either inventory if stale. If one is absent, note the gap in the gate table and use the fallback rules below; do not block on creating it. If key surfaces (security, code review, frontend/UI design, architecture, testing) have no installed skill, recommend the user install companion skills while continuing with repo guidelines so work is not blocked.
 
 ```text
 Project: <name/root>
@@ -256,10 +268,10 @@ A populated example:
 ```text
 Project: acme/app
 Branch and scope: feature/notes-delete | delete flows durable | exclude sharing
-Phase 1 (Discovery & Grilling): vibe-security (read) — user document boundaries
-Phase 2 (Intent & Design): frontend-design (scheduled) — confirmation UX
-Phase 3 (Build & Defense): typescript-defensive-programming (scheduled)
-Phase 4 (Verify & Close): testing-strategy (scheduled) | sanity, lintall, testall
+Phase 1 (Discovery & Grilling): <security-skill> (read) — user document boundaries
+Phase 2 (Intent & Design): <ui-design-skill> (scheduled) — confirmation UX
+Phase 3 (Build & Defense): <language>-defensive-programming (scheduled)
+Phase 4 (Verify & Close): <testing-skill> (scheduled) | Phase 0 Gate commands (build, lint, test)
 Gates: guidelines-review (prompt-requested) after Phase 3 slice
 ```
 
@@ -269,7 +281,7 @@ Phase 0 produces the **initial** gate table from the task request plus the skill
 
 Populate the union of changed surfaces from: the task request (defines scope), the inventories, and the repository's guidelines and architecture docs. Record conflicts between sources in the table; do not silently resolve them. A row is complete only when each applicable skill or rule has an owner phase and a status (`read`, `scheduled`, `not applicable`, `blocked`).
 
-**Guidelines documents belong in the table.** For every changed surface, the `Mapped Available Skills / Rules` cell names BOTH the governing skill(s) AND the governing guidelines documents — style guides, coding standards, architecture docs, ADRs, language guidelines (e.g. `docs/typescript-guidelines.md`, `docs/style-guide.md`, `sau/C_CODING_GUIDELINES.md`). These are the same documents the review-gate reviewers load at their gates: Phase 0 is where the reviewer's reading list is established, so no gate reviewer is ever assembled from a blank page. If a guideline doc for a surface exists in the repo but is missing from the row, the row is incomplete.
+**Guidelines documents belong in the table.** For every changed surface, the `Mapped Available Skills / Rules` cell names BOTH the governing skill(s) AND the governing guidelines documents — style guides, coding standards, architecture docs, ADRs, language guidelines (e.g. `docs/<language>-guidelines.md`, `docs/style-guide.md`). These are the same documents the review-gate reviewers load at their gates: Phase 0 is where the reviewer's reading list is established, so no gate reviewer is ever assembled from a blank page. If a guideline doc for a surface exists in the repo but is missing from the row, the row is incomplete.
 
 **Scaling**: full 4-row table for trust-boundary or multi-surface work; compact one-line map for low-risk slices (isolated fix, refactor, docs) — e.g. `Phase 0 (compact): surface = single file, no governing skills beyond lint → proceed.` Scaling never drops the security trigger check.
 
@@ -298,6 +310,24 @@ Fallbacks: treat the two inventories as the single source of truth for specializ
 
 Cross-check changed surfaces against the skills assessment checklist below.
 
+### Guardrails setup & Gate commands
+
+Establish the repository's executable quality gates during Phase 0 so later phases refer to verified commands rather than hard-coded script names:
+
+1. **Discover** existing gate commands (build/compile, typecheck, lint/static analysis, test suites, contract/catalog validators) from `AGENTS.md`/`CLAUDE.md`, package manifests, `Makefile`/`justfile`, `scripts/`, pre-commit hooks, and CI workflows.
+2. **Record** them in a **Gate commands** table inside the Phase 0 gate output (and copy it into the epic plan / milestone notes).
+3. **Handle missing guardrails:** if a baseline guardrail is absent (e.g. no typecheck, lint, or test command), mark it `missing` in the table and propose setting up lightweight, stack-appropriate guardrails during Phase 0/1 grilling rather than assuming project-specific scripts exist.
+4. **Handoff to Phase 1/3/4:** Phase 1's **Tooling sweep** verifies and amends this table against CI and build configs before grilling concludes. Phase 3 test choices and Phase 4 closing runs execute commands from this table.
+
+```markdown
+| Gate class | Command | Scope / when run |
+|---|---|---|
+| Build / typecheck | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+| Lint / static analysis | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+| Tests (unit / integration / E2E) | `<command or missing — grill to add>` | Phase 3 / Phase 4 |
+| Contract / catalog validators | `<command or n/a>` | Phase 4 |
+```
+
 ## Skills assessment checklist
 
 During Phase 0, evaluate the task surface against the skills in `~/.agents/skills-inventory.md` and `./.agents/skills-inventory.md`:
@@ -312,7 +342,7 @@ list.
 | Authentication, authorization, payments, secrets, user data, API boundaries, database rules, update or boot paths (OTA, bootloaders), secure boot, key storage, or untrusted external input | Security and defensive-programming skills | Requirements, design, implementation, review |
 | Module boundaries, cross-platform structure, dependency design, or refactoring | Architecture or codebase-design skills | Discovery, design, review |
 | State machines, parsers, contracts, untrusted data, or language-specific implementation | Defensive-programming and language-specific skills | Design, implementation, review |
-| Unit, integration, acceptance, mobile, browser, or E2E coverage | TDD or testing-strategy skills | Design, implementation, verification |
+| Unit, integration, acceptance, mobile, browser, or E2E coverage | TDD or testing skills | Design, implementation, verification |
 | Releases, deployed configuration, CI, migrations, or operational workflows | Static-guard, deployment, or platform-operation skills | Requirements, implementation, verification, delivery |
 | Peripheral drivers, hardware registers, interrupt handlers, or HAL / board-support boundaries | Platform, driver, or hardware-interface skills | Design, implementation, review |
 | RTOS tasks, scheduling priorities, timing budgets, shared memory, or concurrency between ISRs and main loops | Concurrency and defensive-programming skills | Design, implementation, review |
@@ -356,10 +386,33 @@ Before any code is written, split rule discovery across read-only subagents:
 
 - **Instructions sweep**: find and read the instruction-file hierarchy — `AGENTS.md`, `CLAUDE.md`, and nested copies (repo root, packages, app modules). Report which files are authoritative, which paths each governs, and any overriding or conflicting rules.
 - **Guidelines sweep**: locate the style guides, coding standards, lint configs, and architecture docs that govern the changed surfaces. Report the rules that will bind implementation, each with its source file.
-- **Tooling sweep**: read the CI workflow, package scripts, `Makefile`/`justfile`, and pre-commit hooks to identify the repository's required gates (build, lint/static analysis, type or contract checks, test suites, catalog validators). Gates must land in the final gate table before grilling concludes — Phase 3 test choices and Phase 4 evidence depend on them.
+- **Tooling sweep**: read the CI workflow, package scripts, `Makefile`/`justfile`, `scripts/`, and pre-commit hooks to verify and amend the **Gate commands** table established in Phase 0's Guardrails setup (build, lint/static analysis, type or contract checks, test suites, catalog validators), and flag any missing baseline guardrails for grilling before Phase 1 concludes — Phase 3 test choices and Phase 4 evidence depend on them.
 - **Skills sweep**: for each phase-map entry, confirm the skill exists, its trigger, and what it governs in this slice.
 
 Each agent reports sources, applicable rules, constraints, and open questions. Discovery agents report; they do not propose designs or edit anything. The orchestrator merges results into the phase map.
+
+## Exploration floor: premise verification
+
+Failure class this prevents: code written on an unverified premise. Three recurring errors: assuming an effective value (the consumed value differs from the assumed one because an intermediate stage derived it); misclassifying reachability (a configuration declared unreachable-from-product that a user-facing surface actually exposes); overlooking parallel execution paths (a change landed on one path while a sibling bypassed it entirely). All three surface late — in review, or worse, in the product. Incident evidence lives in the originating projects' learnings ledgers, not here.
+
+Rules — premises must be verified before a design is ACCEPTED, and re-verified before implementation begins; exploratory design hypotheses may proceed earlier:
+
+1. **Trace quantity premises through transformations to consumption.** Every quantity the design arithmetic depends on — units, limits, ratios, conversions, scaling factors — is traced through intermediate stages to its point of consumption and cited with a reproducible evidence locator. File:line is preferred for code; specification sections, configuration keys, build outputs, and measurements are accepted where they are the honest source. Identifier names and comments are not evidence; units have been observed to lie — read the math.
+2. **Prove reachability either way.** Trace each supported entry point or configuration source through any intermediate storage, transformations, and boundaries to its consumer, citing where it is (or is not) exposed. "Legal-but-unused", "latent-only", "test-only" are claims requiring evidence, not defaults. A default value is not an exclusivity proof.
+3. **Enumerate all branches at a landing site.** Enumerate parallel implementations, conditional paths, alternate modes, and lifecycle-specific paths (work that only executes behind a gate never observes the pre-activation state; an invariant applied only at initialization is a different contract than a per-update one). Record coverage or a justified exclusion for each — never a silent pass-through.
+4. **Semantic index first, completeness by sweep.** Where the repository has a semantic code index (e.g. graphify — recommended, not required), route codebase questions through it first; grep confirms exact text in files the index has named. The index does not bound the search: independent repository-wide sweeps remain required to verify completeness, investigate missing edges, and cover unindexed files or languages — an incomplete index must not hide the sibling paths rule 3 demands.
+5. **Premises travel with locators and are re-verified by implementers.** Verified premises land in the milestone notes (multi-milestone work) or the task's plan/review record (single-slice work) and in context briefs. Every implementing subagent's first step is re-verifying the brief's premises against their cited evidence; a mismatch is reported and stops the slice (return to discovery for the affected premise) — never absorbed silently.
+6. **An unverifiable premise is an open question, not a default.** If a premise cannot be verified cheaply, it becomes an explicit grill question or a discovery task. Silent assumptions are the defect.
+
+## Grilling protocol
+
+Use this built-in interview loop whenever requirements, design, ADRs, or guardrails need alignment — no external grilling skill is required:
+
+- **Facts vs. Decisions:** finding *facts* is the agent's job (inspect code, docs, configs, and tooling first, dispatching read-only subagents where helpful). Never ask the user for discoverable facts; put *decisions* to the user.
+- **Design tree & frontier:** map open decisions as a tree where each choice unlocks dependent downstream branches. Only ask **frontier** decisions whose prerequisites are already settled; downstream questions wait until their parent is answered.
+- **One question / decision branch at a time:** never dump a multi-fork questionnaire. Ask the single highest-value frontier decision with concrete options and one explicit recommendation (phrased so accepting the recommendation is frictionless), then wait for the answer so downstream questions stay grounded.
+- **Cross-check claims & terms:** verify user statements about current system behavior against the codebase and surface contradictions directly. Keep domain terms sharp; if the repo maintains a domain glossary (e.g. `CONTEXT.md`), update settled terms inline rather than batching them.
+- **Terminate on shared understanding:** stop grilling only when the frontier is empty, no material premise is silently assumed, and the user explicitly confirms shared understanding.
 
 ## Prototyping formats and hierarchy
 
@@ -368,7 +421,7 @@ During Phase 2 (Intent & Design), choose the prototyping medium that best commun
 1. **Interactive HTML (`prototypes/<topic>.html` - Default for App & UI Design)**:
    - Zero-dependency, single-file HTML/CSS/JS.
    - Uses project color tokens, typography scales, responsive containers, and mocked state reducers (tabs, dropdowns, modal overlays).
-   - Allows hands-on user review in browser and automated inspection by `/unslop-ui` / `/frontend-design` subagents before writing production state plumbing.
+   - Allows hands-on user review in browser and automated inspection by UI/UX review subagents before writing production state plumbing.
 2. **SVG / Mermaid Diagrams (`.svg` or fenced code blocks - Flows & Lifecycle)**:
    - For state machines, lifecycle transitions, entity relationships (ERD), architecture boundaries, and sequence diagrams.
    - Embeds directly into Markdown plans and PR descriptions.
@@ -385,6 +438,7 @@ Author each brief with a subagent loaded with the governing skill (frontend desi
 
 ```text
 Brief: <surface> | sources: <skill + guideline files>
+Premises: <verified facts this slice depends on, each with a reproducible evidence locator — see Exploration floor>
 Hard rules: <must-follow constraints, each with source>
 Patterns: <approved structures, naming, idioms for this slice>
 Pitfalls: <known traps on this surface>
@@ -405,6 +459,13 @@ Keep cross-slice contracts, shared files, migrations, integration, and final
 verification under orchestrator ownership unless local instructions explicitly
 assign them elsewhere. Use one owner per file at a time and integrate completed
 slices before cross-slice review.
+
+Every implementing subagent re-verifies the brief's premises (Premises section,
+locator each) against its cited evidence as its first step and reports mismatches before
+writing code. A premise that fails verification stops the slice and returns the
+affected question to discovery/grilling — it is never worked around silently,
+because a slice built on a false premise produces confident code for the wrong
+problem (see Exploration floor for the failure class).
 
 ## Delegated diagnosis
 
@@ -433,7 +494,7 @@ Two **stage go/no-go gates are always on** (not optional): a **planning gate** a
 
 On **FIX-FIRST** (blockers found): fix the blockers, re-run the same gate, and only proceed on GO. On **NO-GO** (design/requirements invalidated): return to the earliest invalidated phase for re-approval. Record the verdict and the gate outcome in the plan checklist and milestone notes.
 
-**Discovery debt rule (applies to every phase and reviewer):** a discovery correction or follow-up surfaced mid-build goes to the repository's tech-debt db (`docs/tech-debt-db.md`; follow its entry format; create it if absent) **only when no future milestone in the same epic can close it** — it outlives the current autonomous run. In-epic follow-ups live in the epic plan's owning-milestone checklist line; the db is for what the epic won't fix. A discovery recorded only in milestone notes or chat is lost at compaction. Link the entry id (e.g. `TD-071`) from the plan/notes line where the discovery was made.
+**Discovery debt rule (applies to every phase and reviewer):** a discovery correction or follow-up surfaced mid-build goes to the repo's tech-debt tracker (default `docs/tech-debt-db.md`; follow its entry format, and ask or create if absent) **only when no future milestone in the same epic can close it** — it outlives the current autonomous run. In-epic follow-ups live in the epic plan's owning-milestone checklist line; the tracker is for what the epic won't fix. A discovery recorded only in milestone notes or chat is lost at compaction. Link the entry ID from the plan/notes line where the discovery was made (when using the default tracker format, number IDs in increments of 10 — e.g. `TD-010`, `TD-020`, `TD-070` — so merge conflicts between parallel branches can bump colliding incoming IDs by +1/+2 such as `TD-071`; otherwise follow the repo's existing ID format). When a tech-debt entry is cleared, leave a one-line resolved stub in the active tracker so the ID stays retired and traceable, and sweep the full entry (resolution and evidence) to the archive file (default `docs/tech-debt-archive.md`).
 
 Other review gates are **off by default**, with one exception: whenever the Phase 0 trust-boundary security trigger fired, a security-review gate is scheduled automatically — it is not optional. Enable other gates when the prompt requests review, or during Phase 1 grilling when warranted. Record prompt-requested gates in the Phase 0 gate output; add grilling-warranted gates in Phase 1, before Phase 2 starts.
 
@@ -494,7 +555,7 @@ Existing coverage may be extended rather than duplicated. Do not label indirect 
 
 - Acceptance failure returns to the earliest invalidated point: intent, design, implementation, or verification. Re-run all affected evidence after correction.
 - Re-approval is required only when the loop-back changes the working contract: a return to requirements or design re-enters grilling and needs explicit re-approval before coding resumes; a fix contained in implementation or verification proceeds without user re-approval.
-- Grilling posture and mechanics live in the skill (Core Posture and Phase 1); they are not restated here.
+- Grilling posture is summarized in `SKILL.md` (Core Posture and Phase 1); full interview mechanics are in `## Grilling protocol` above.
 
 ## Repository adaptation
 
